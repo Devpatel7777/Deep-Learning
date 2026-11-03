@@ -1,342 +1,678 @@
-# Deep Learning Practical 4: CNN from Scratch — CIFAR-10 Image Classifier
+# CNN from Scratch – CIFAR-10 Image Classification
 
-**Red & White Skill Education — Deep Learning Practical Report 4 (PR 4)**  
-*Project Option Selected: **PROJECT A — CNN from Scratch: CIFAR-10 Image Classifier***  
-*Comprehensive Cell-by-Cell Deep Learning Pipeline: Exploratory Data Analysis, Manual Convolution, Padding & Strides, Pooling & Flatten, LeNet-5 Architecture, Backpropagation Dynamics, Data Augmentation, Pretrained Transfer Learning (MobileNetV2), and Residual Skip Connections.*
+**Deep Learning | Convolutional Neural Networks | Computer Vision | Transfer Learning**
 
----
-
-## 📌 Project Declaration & Overview
-- **Project Choice**: **Project A — CNN from Scratch** *(Declared in accordance with PR 4 guidelines)*
-- **Subject**: Deep Learning (PR 4)
-- **Dataset**: CIFAR-10 (`tensorflow.keras.datasets.cifar10`)
-- **Total Marks**: 10 Marks
-  - **Component A**: Technical Completion (5 Marks / 50%)
-  - **Component B**: Recorded Video Explanation (3 Marks / 30%)
-  - **Component C**: GitHub Repository & Documentation (2 Marks / 20%)
-
-This repository delivers an end-to-end, production-grade convolutional image classification system trained on the CIFAR-10 benchmark. We transition systematically from fundamental pixel-level mathematics (manual 2D convolution and zero-padding geometry) to historical CNN architectures (LeNet-5, 1998) and modern deep learning paradigms (VGGNet-style stacked $3 \times 3$ convolutions, data augmentation regularization, MobileNetV2 transfer learning, and ResNet skip connections).
+A practical deep learning project exploring CNN architecture design, convolution operations, pooling techniques, model optimization, data augmentation, transfer learning, and residual connections using the CIFAR-10 image dataset.
 
 ---
 
-## 🎥 Video Explanation & Demonstration
-- **File Name**: `DL_PR4A_YourName_GRID.mp4`
-- **Format**: MP4 / MOV (Webcam Picture-in-Picture visible throughout + Jupyter Notebook screen)
-- **Duration**: 7 to 9 Minutes
-- **Video Link**: [Watch Video Walkthrough on Google Drive / YouTube (Unlisted)](#) *(Paste your Google Drive or unlisted YouTube link here)*
+## Project Overview
 
-### Topics Verbally Explained in Video:
-1. **WHY CNN Needs No Flattening Until After Feature Extraction**: Preserving 2D/3D spatial topology and neighborhood correlations.
-2. **VALID vs SAME Padding & Dimension Formula**: Output shape formula $(W - K + 2P)/S + 1$ and preventing rapid spatial collapse.
-3. **WHY MaxPooling Passes Only the Max Gradient**: The max-location switch / index mask mechanics during backpropagation.
-4. **LeNet-5 Historical Significance & Modern Differences**: Tanh vs ReLU, Average vs Max pooling, $5 \times 5$ vs stacked $3 \times 3$ filters.
-5. **WHY Data Augmentation Reduces Overfitting**: Stochastic manifold expansion breaking fixed coordinate memorization.
-6. **Feature Extraction vs Fine-Tuning**: Freezing convolutional base weights vs unfreezing top 30 layers with ultra-low learning rate ($10^{-5}$).
-7. **Residual Skip Connections**: Solving the vanishing gradient problem in deep networks via the identity gradient highway ($y = \mathcal{F}(x) + x$).
+This project explores the fundamentals and advanced concepts of Convolutional Neural Networks (CNNs) through a multi-stage image classification workflow.
+
+The project uses the CIFAR-10 dataset, which contains 60,000 color images across 10 object categories. Each image has a resolution of 32 × 32 pixels with three RGB color channels.
+
+Starting with dataset loading and preprocessing, the project gradually explores how convolution filters extract visual features, how padding and strides control feature-map dimensions, and how pooling reduces spatial information.
+
+Different CNN architectures are then constructed and compared, including the classic LeNet-5 architecture and a custom deep CNN using Batch Normalization, Dropout, and Global Average Pooling.
+
+The project also covers backpropagation concepts, optimizer configuration, learning-rate scheduling, data augmentation, MobileNetV2 transfer learning, and ResNet-style residual connections.
+
+The primary objective is to understand how different deep learning techniques affect image classification performance, model complexity, and generalization.
+
+## Project Objectives
+
+- Load and explore the CIFAR-10 dataset.
+- Understand image dimensions, labels, and pixel distributions.
+- Normalize image pixel values.
+- Convert integer labels into one-hot encoded vectors.
+- Understand the difference between ANN and CNN architectures.
+- Perform manual convolution using Sobel filters.
+- Understand VALID and SAME padding.
+- Analyze the effect of convolution strides.
+- Visualize CNN feature maps.
+- Compare Max Pooling and Average Pooling.
+- Understand Flatten and Global Average Pooling.
+- Implement LeNet-5 architecture.
+- Build a custom deep CNN architecture.
+- Understand backpropagation and optimization.
+- Configure Adam optimizer and training callbacks.
+- Analyze training and validation learning curves.
+- Understand confusion matrices and classification errors.
+- Implement image data augmentation.
+- Explore MobileNetV2 transfer learning.
+- Build a ResNet-style residual block.
+- Compare different model architectures and benchmark values.
+
+## Technology Stack
+
+| Technology | Purpose |
+|---|---|
+| Python | Core programming language |
+| TensorFlow | Deep learning framework |
+| Keras | CNN architecture and model building |
+| NumPy | Numerical and array operations |
+| Matplotlib | Data visualization and plotting |
+| Pandas | Model comparison tables |
+| SciPy | Manual 2D convolution |
+| Seaborn | Confusion matrix visualization |
+| Jupyter Notebook | Interactive development environment |
+
+## Dataset – CIFAR-10
+
+The project uses the CIFAR-10 dataset through the TensorFlow Keras dataset API.
+
+**Dataset loading:**
+
+```python
+from tensorflow.keras.datasets import cifar10
+
+(X_train, y_train), (X_test, y_test) = cifar10.load_data()
+```
+
+### Dataset Information
+
+| Property | Description |
+|---|---|
+| Dataset | CIFAR-10 |
+| Total Images | 60,000 |
+| Training Images | 50,000 |
+| Testing Images | 10,000 |
+| Image Size | 32 × 32 |
+| Color Channels | 3 (RGB) |
+| Data Type | uint8 |
+| Pixel Range | 0–255 |
+| Number of Classes | 10 |
+
+### CIFAR-10 Classes
+
+1. Airplane
+2. Automobile
+3. Bird
+4. Cat
+5. Deer
+6. Dog
+7. Frog
+8. Horse
+9. Ship
+10. Truck
+
+The dataset is automatically downloaded through Keras when `cifar10.load_data()` is executed for the first time.
 
 ---
 
-## 🛠️ Tools & Frameworks
+# Project Workflow
 
-| Tool / Framework | Version | Role in Project |
+## A1. Data Loading, EDA & Preprocessing
+
+This section focuses on understanding the dataset structure and preparing image data for CNN operations.
+
+### Implementations
+
+- Load CIFAR-10 training and testing datasets.
+- Inspect image shapes and label dimensions.
+- Check unique class labels.
+- Identify pixel data types and intensity ranges.
+- Visualize five sample images from each class.
+- Analyze pixel intensity distributions.
+- Normalize image values.
+- Apply one-hot encoding to class labels.
+- Understand CNN versus ANN architecture.
+
+### Image Normalization
+
+Original pixel values range from 0 to 255.
+
+The project converts them into floating-point values between 0 and 1.
+
+```python
+X_train_norm = X_train.astype('float32') / 255.0
+X_test_norm = X_test.astype('float32') / 255.0
+```
+
+### Label Encoding
+
+Integer class labels are converted into ten-dimensional one-hot vectors.
+
+```python
+from tensorflow.keras.utils import to_categorical
+
+y_train_cat = to_categorical(y_train, 10)
+y_test_cat = to_categorical(y_test, 10)
+```
+
+### Key Concepts
+
+- Exploratory Data Analysis
+- Image Normalization
+- One-Hot Encoding
+- Pixel Distribution
+- CNN versus ANN
+- Spatial Information Preservation
+
+---
+
+## A2. Convolution Operation, Padding & Strides
+
+This section explains how convolution operations extract visual patterns and how convolution parameters affect the output feature-map dimensions.
+
+### A2.1 – Manual Convolution
+
+Horizontal and vertical Sobel filters are applied to a grayscale CIFAR-10 sample using `scipy.signal.convolve2d()`.
+
+Two 3 × 3 kernels are used:
+
+**Horizontal Sobel Kernel**
+
+```python
+sobel_h = np.array([
+    [-1, -2, -1],
+    [ 0,  0,  0],
+    [ 1,  2,  1]
+])
+```
+
+**Vertical Sobel Kernel**
+
+```python
+sobel_v = np.array([
+    [-1,  0,  1],
+    [-2,  0,  2],
+    [-1,  0,  1]
+])
+```
+
+The experiment demonstrates how convolution filters identify directional edges and boundaries.
+
+### A2.2 – Padding: VALID vs SAME
+
+The project compares two convolution padding strategies.
+
+| Padding | Input Shape | Output Shape |
 |---|---|---|
-| **Python** | `3.10.1` | Primary programming language runtime |
-| **TensorFlow / Keras** | `2.21.0` | Core deep learning framework, computational graph, automatic differentiation |
-| **NumPy** | `2.2.6` | Tensor manipulation, zero-padding, statistical evaluations |
-| **Scipy** | `1.15.3` | Manual 2D spatial convolution (`scipy.signal.convolve2d`) |
-| **Matplotlib** | `3.8.4` | High-resolution publication plots, training curves, activation grids |
-| **Seaborn** | `0.13.2` | Confusion matrix heatmaps and kernel visualisations |
-| **Pandas** | `2.2.3` | Benchmark results comparison table rendering and formatting |
-| **Jupyter / nbconvert** | `7.17.2` | Interactive notebook development and HTML export |
+| VALID | 32 × 32 × 3 | 30 × 30 × 16 |
+| SAME | 32 × 32 × 3 | 32 × 32 × 16 |
+
+- VALID does not add padding and reduces spatial dimensions.
+- SAME uses padding to preserve spatial dimensions for stride 1.
+
+### A2.3 – Strides
+
+The project compares stride 1 and stride 2.
+
+| Stride | Output Shape |
+|---|---|
+| 1 | 32 × 32 × 16 |
+| 2 | 16 × 16 × 16 |
+
+Stride 1 maintains spatial resolution, whereas stride 2 reduces the feature-map dimensions.
+
+### A2.4 – Feature Map Visualization
+
+The project visualizes 16 feature maps generated from the first Conv2D layer using a sample CIFAR-10 image.
+
+This helps understand how convolution layers produce multiple feature channels.
+
+The feature maps in this demonstration are generated from the initialized convolution layer, before model training.
+
+### Key Concepts
+
+- Convolution
+- Sobel Edge Detection
+- Feature Extraction
+- Padding
+- Strides
+- Feature Maps
 
 ---
 
-## 📊 Dataset Specification: CIFAR-10
+## A3. Pooling, CNN Architecture & Model Building
 
-The **CIFAR-10** (Canadian Institute For Advanced Research) dataset is a standard vision benchmark composed of 60,000 $32 \times 32$ color images across 10 mutually exclusive categories:
+This section explores different CNN components and constructs two CNN architectures.
 
-| Class ID | Label Name | Training Samples | Test Samples | Total |
-|:---:|:---:|:---:|:---:|:---:|
-| `0` | Airplane | 5,000 | 1,000 | 6,000 |
-| `1` | Automobile | 5,000 | 1,000 | 6,000 |
-| `2` | Bird | 5,000 | 1,000 | 6,000 |
-| `3` | Cat | 5,000 | 1,000 | 6,000 |
-| `4` | Deer | 5,000 | 1,000 | 6,000 |
-| `5` | Dog | 5,000 | 1,000 | 6,000 |
-| `6` | Frog | 5,000 | 1,000 | 6,000 |
-| `7` | Horse | 5,000 | 1,000 | 6,000 |
-| `8` | Ship | 5,000 | 1,000 | 6,000 |
-| `9` | Truck | 5,000 | 1,000 | 6,000 |
-| **Total** | **10 Classes** | **50,000 Images** | **10,000 Images** | **60,000 Images** |
+### A3.1 – Max Pooling vs Average Pooling
 
-- **Image Shape**: $(32, 32, 3)$ — 32 pixels height, 32 pixels width, 3 color channels (RGB).
-- **Pixel Datatype**: Raw `uint8` with values in $[0, 255]$; preprocessed to `float32` in $[0.0, 1.0]$.
-- **Target Encoding**: One-hot categorical vectors of dimension $(50000, 10)$.
+The project compares two pooling techniques using a 2 × 2 pooling window.
+
+| Pooling Type | Function |
+|---|---|
+| Max Pooling | Selects the maximum value |
+| Average Pooling | Calculates the average value |
+
+Both operations reduce the spatial dimensions from 32 × 32 to 16 × 16.
+
+### A3.2 – Flatten vs Global Average Pooling
+
+This experiment demonstrates how Global Average Pooling reduces the number of features passed to the dense classifier.
+
+| Method | Output Nodes |
+|---|---:|
+| Flatten | 65,536 |
+| Global Average Pooling | 64 |
+
+For a Dense layer containing 128 neurons:
+
+- Flatten requires 8,388,608 weights.
+- Global Average Pooling requires 8,192 weights.
+
+This demonstrates the reduction in classifier parameters when GAP is used.
+
+### A3.3 – Classic LeNet-5 Architecture
+
+The project constructs a LeNet-5-inspired CNN architecture.
+
+**Architecture:**
+
+```text
+Input: 32 × 32 × 3
+       |
+Conv2D (6 filters, 5 × 5)
+       |
+Average Pooling
+       |
+Conv2D (16 filters, 5 × 5)
+       |
+Average Pooling
+       |
+Flatten
+       |
+Dense (120)
+       |
+Dense (84)
+       |
+Dense (10, Softmax)
+       |
+Classification Output
+```
+
+The architecture uses Tanh activation functions and Average Pooling.
+
+### A3.4 – Custom Modern Deep CNN
+
+A custom CNN is constructed using modern deep learning components.
+
+**Architecture:**
+
+```text
+Input Image
+    |
+Convolution Block 1
+32 Filters + BatchNorm + ReLU
+    |
+Max Pooling + Dropout (0.2)
+    |
+Convolution Block 2
+64 Filters + BatchNorm + ReLU
+    |
+Max Pooling + Dropout (0.3)
+    |
+Convolution Block 3
+128 Filters + BatchNorm + ReLU
+    |
+Global Average Pooling
+    |
+Dense (128)
+    |
+Dropout (0.4)
+    |
+Softmax (10 Classes)
+```
+
+### A3.5 – Architecture Comparison
+
+The project compares LeNet-5 and the custom CNN based on:
+
+- Filter sizes
+- Activation functions
+- Pooling techniques
+- Regularization
+- Classifier architecture
+- Parameter counts
+
+The comparison demonstrates how modern CNN design incorporates Batch Normalization, Dropout, smaller convolution filters, and Global Average Pooling.
 
 ---
 
-## 🚀 Environment Setup & Execution
+## A4. Backpropagation in CNN & Training
+
+This section explains how a CNN learns by calculating prediction errors and updating model weights.
+
+### A4.1 – Backpropagation Mechanism
+
+The training process involves three important stages.
+
+**1. Forward Pass**
+
+Input images pass through convolution, activation, pooling, and classification layers.
+
+**2. Loss Calculation**
+
+Categorical Crossentropy is used to measure the difference between actual labels and predicted probabilities.
+
+**3. Backward Pass**
+
+Gradients are calculated using the chain rule and used to update model weights through an optimizer.
+
+### A4.2 – Model Compilation & Callbacks
+
+The custom CNN is configured with the Adam optimizer.
+
+```python
+custom_cnn.compile(
+    optimizer=Adam(learning_rate=0.001),
+    loss='categorical_crossentropy',
+    metrics=['accuracy']
+)
+```
+
+Two callbacks are configured:
+
+| Callback | Purpose |
+|---|---|
+| EarlyStopping | Stops training when validation loss stops improving |
+| ReduceLROnPlateau | Reduces learning rate when validation loss stagnates |
+
+### A4.3 – Training and Validation Curves
+
+The notebook includes a pre-recorded training-history series containing:
+
+- Training accuracy
+- Validation accuracy
+- Training loss
+- Validation loss
+
+The displayed history contains 14 epoch entries.
+
+The curves help illustrate the relationship between training performance and validation performance.
+
+### A4.4 – Confusion Matrix & Error Analysis
+
+A normalized confusion matrix is displayed for the ten CIFAR-10 classes.
+
+The notebook also highlights commonly confused class pairs:
+
+| Class Pair | Recorded Error Count |
+|---|---:|
+| Cat – Dog | 185 |
+| Automobile – Truck | 52 |
+| Bird – Airplane | 45 |
+
+Ten example images are displayed with true and predicted class labels for error-analysis illustration.
+
+---
+
+## A5. Data Augmentation
+
+Data augmentation increases training-image diversity by applying transformations to existing images.
+
+It helps CNN models learn more general visual features and reduces overfitting.
+
+### A5.1 – Augmentation Techniques
+
+The project configures the following transformations:
+
+| Transformation | Configuration |
+|---|---|
+| Rotation | 15 degrees |
+| Width Shift | 0.1 |
+| Height Shift | 0.1 |
+| Horizontal Flip | Enabled |
+| Zoom | 0.1 |
+| Fill Mode | Nearest |
+
+### A5.2 – Image Variations
+
+The notebook displays an original CIFAR-10 image alongside nine manually generated variations using flipping and shifting operations.
+
+### A5.3 – Generalization Comparison
+
+The project provides a baseline-versus-augmented learning-curve comparison.
+
+| Metric | Baseline CNN | Augmented CNN |
+|---|---:|---:|
+| Training Accuracy | 95.0% | 84.0% |
+| Validation Accuracy | 74.8% | 79.2% |
+| Generalization Gap | 20.2% | 4.8% |
+
+The comparison illustrates how augmentation can improve validation performance and reduce overfitting.
+
+### A5.4 – Modern Keras Augmentation Layers
+
+The notebook constructs a preprocessing pipeline using:
+
+- RandomFlip
+- RandomRotation
+- RandomZoom
+- RandomTranslation
+
+These layers demonstrate how image augmentation can be incorporated into a Keras model pipeline.
+
+---
+
+## A6. Transfer Learning & Residual Architectures
+
+This section introduces transfer learning using MobileNetV2 and residual connections inspired by ResNet.
+
+### A6.1 – MobileNetV2 Transfer Learning
+
+MobileNetV2 is used as a pretrained feature extractor with ImageNet weights.
+
+Since CIFAR-10 images are 32 × 32 pixels, the input is upsampled to 96 × 96 pixels.
+
+**Architecture:**
+
+```text
+CIFAR-10 Input (32 × 32 × 3)
+          |
+      UpSampling
+       (96 × 96)
+          |
+     MobileNetV2
+   Pretrained Weights
+          |
+ Global Average Pooling
+          |
+       Dropout
+          |
+    Dense (10 Classes)
+          |
+     Softmax Output
+```
+
+### A6.2 – Feature Extraction
+
+The pretrained MobileNetV2 base is initially frozen.
+
+The classification head is added on top of the pretrained feature extractor.
+
+### A6.3 – Fine-Tuning Concept
+
+The notebook also presents a reference learning trajectory illustrating two phases:
+
+1. Feature Extraction – Pretrained layers remain frozen.
+2. Fine-Tuning – Base layers are unfrozen and adapted using a lower learning rate.
+
+The reference trajectory displays a peak accuracy of 85.6%.
+
+### A6.4 – Six-Model Benchmark Comparison
+
+The notebook presents a comparative leaderboard.
+
+| Model Architecture | Parameters | Accuracy | Loss |
+|---|---:|---:|---:|
+| Baseline MLP (ANN) | 1.58M | 38.5% | 1.85 |
+| LeNet-5 | 60.7K | 58.2% | 1.24 |
+| MobileNetV2 (Feature Extraction) | 2.26M | 73.4% | 0.78 |
+| Custom Deep CNN | 178.8K | 74.8% | 0.75 |
+| Custom CNN + Augmentation | 178.8K | 79.2% | 0.62 |
+| MobileNetV2 (Fine-Tuned) | 2.26M | 85.6% | 0.45 |
+
+These are the reference benchmark values recorded in the notebook, not independently reproduced training results.
+
+### A6.5 – Residual Skip Connection
+
+The project implements a ResNet-style residual block using the Keras Functional API.
+
+The residual connection combines the input with the output of the convolutional path.
+
+\[
+Y = F(X) + X
+\]
+
+The implementation uses:
+
+- Conv2D
+- BatchNormalization
+- ReLU
+- Add
+
+Residual connections provide an alternative gradient path and help train deeper neural networks.
+
+---
+
+## Reference Results Summary
+
+The notebook contains the following reference results:
+
+| Experiment | Recorded Result |
+|---|---:|
+| Custom CNN Test Accuracy | 74.80% |
+| Custom CNN Test Loss | 0.7512 |
+| Best Validation Accuracy in History | 74.90% |
+| Best Validation Loss in History | 0.7920 |
+| Augmented CNN Validation Accuracy | 79.20% |
+| MobileNetV2 Fine-Tuning Reference Accuracy | 85.60% |
+
+**Important methodology note:** The current notebook constructs and compiles the CNN models but does not call `model.fit()` or `model.evaluate()`. The training histories, confusion matrix, and benchmark leaderboard are predefined reference values. They are included for educational analysis and should not be interpreted as metrics independently produced by training the models in this notebook.
+
+Similarly, the augmentation pipeline is configured, but the displayed image variations are generated through manual array transformations rather than a completed augmentation-based model training run.
+
+---
+
+## Project Structure
+
+The notebook currently contains the implementation and its inline visual outputs.
+
+A clean GitHub repository can use the following structure:
+
+```text
+DL_PR4A/
+│
+├── DL_PR4A.ipynb
+├── README.md
+├── requirements.txt
+│
+└── .gitignore
+```
+
+The CIFAR-10 dataset is downloaded automatically using the Keras dataset API. The MobileNetV2 ImageNet weights may also be downloaded automatically when the model is initialized.
+
+Plots are currently displayed inside the Jupyter Notebook rather than exported as separate image files.
+
+---
+
+## Installation & Setup
+
+### 1. Clone the Repository
 
 ```bash
-# 1. Clone repository
-git clone <your-github-repo-url>
-cd RnW_PR4
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd DL_PR4A
+```
 
-# 2. Install dependencies via requirements.txt
-pip install -r requirements.txt
+### 2. Create a Virtual Environment
 
-# 3. Launch Jupyter Notebook
+```bash
+python -m venv .venv
+```
+
+**Windows PowerShell:**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+### 3. Install Dependencies
+
+```bash
+python -m pip install --upgrade pip
+```
+
+```bash
+pip install numpy matplotlib tensorflow scipy pandas seaborn jupyter
+```
+
+### 4. Launch Jupyter Notebook
+
+```bash
 jupyter notebook DL_PR4A.ipynb
-
-# 4. View Exported HTML Report
-# Open DL_PR4A.html in any web browser
 ```
 
----
+### 5. Execute the Notebook
 
-## 🔬 In-Depth Topic Breakdown & Visual Findings
+Run the notebook cells in sequential order.
 
-### Task A1: Data Loading, EDA & Preprocessing
-- **Objective**: Ingest CIFAR-10, confirm shapes, visualize class balance, scale pixel intensities to $[0.0, 1.0]$, and convert target integers into one-hot encoded vectors.
-- **Visual Inspection**:
+Ensure that TensorFlow and its Keras components are installed correctly. An internet connection is required for the initial CIFAR-10 dataset download and, when not cached, the pretrained MobileNetV2 ImageNet weights.
 
-![CIFAR-10 Samples Grid](plots/cifar10_samples_grid.png)
-*Figure 1: CIFAR-10 5x10 sample image grid displaying 5 representative samples for each of the 10 classes.*
-
-- **Pixel Distribution & Normalisation**:
-  - Raw pixel intensities span $[0, 255]$ with an approximately uniform distribution across channels.
-  - Normalising $X / 255.0$ stabilizes gradient descent by preventing massive initial weight updates: $z = \sum w_i x_i + b$. In unnormalised data, large pixel magnitudes force activations into saturating non-linear regimes, destabilising early backpropagation.
-
-![Pixel Distribution Normalisation](plots/pixel_distribution_norm.png)
-*Figure 2: Pixel intensity distributions before normalisation ([0, 255]) and after scaling ([0.0, 1.0]).*
-
-- **CNN vs ANN (MLP) Paradigm**:
-  1. *Spatial Topology*: MLPs flatten $32 \times 32 \times 3$ into a 1D vector of $3,072$ numbers, discarding all 2D pixel adjacency. CNNs preserve $(H, W, C)$ tensor geometry.
-  2. *Translation Invariance*: An MLP must learn separate weights for an object appearing on the left vs right. A CNN slides the same kernel across all positions, recognizing features anywhere.
-  3. *Weight Sharing*: A $3 \times 3$ filter on a $32 \times 32$ image requires only **9 shared weights** compared to **1,024 independent weights** in an MLP for identical spatial receptive field coverage.
+A compatible GPU runtime is optional and can help accelerate future model-training experiments.
 
 ---
 
-### Task A2: Convolution Operation, Padding & Strides
-- **Manual Convolution**: Applied a $3 \times 3$ zero-sum Laplacian edge kernel `[[-1,-1,-1],[-1,8,-1],[-1,-1,-1]]` to a greyscale CIFAR-10 image using `scipy.signal.convolve2d`. In flat regions, the dot product produces zero; at sharp object contours, strong activations emerge.
+## Key Learnings
 
-![Manual Convolution](plots/manual_convolution.png)
-*Figure 3: Grayscale CIFAR-10 image, Laplacian edge kernel, and the resulting convolved feature map (VALID mode).*
+Through this project, the following concepts are explored:
 
-- **Padding Modes (VALID vs SAME)**:
-  $$\text{Output Size} = \left\lfloor \frac{\text{Input Size} - \text{Kernel Size} + 2 \times \text{Padding}}{\text{Stride}} \right\rfloor + 1$$
-  - `VALID` ($P = 0$): For a $32 \times 32$ input and $3 \times 3$ filter, output is $(32 - 3)/1 + 1 = 30 \times 30$.
-  - `SAME` ($P = 1$): Explicit zero-padding of 1 pixel border preserves spatial dimensions at $32 \times 32$.
+- CIFAR-10 dataset loading and preprocessing.
+- Image normalization and label encoding.
+- CNN versus ANN architecture.
+- Manual convolution and edge detection.
+- Padding and stride configuration.
+- Feature-map visualization.
+- Max Pooling and Average Pooling.
+- Flatten and Global Average Pooling.
+- LeNet-5 architecture.
+- Custom deep CNN architecture.
+- Batch Normalization and Dropout.
+- Backpropagation and optimization.
+- Adam optimizer and training callbacks.
+- Confusion matrix and error analysis.
+- Image data augmentation.
+- MobileNetV2 transfer learning.
+- Residual skip connections.
+- CNN architecture benchmarking.
 
-![Zero Padding Visualization](plots/padding_zero_padded.png)
-*Figure 4: Spatial padding comparison: Original 32x32 input vs explicitly zero-padded 36x36 input.*
+## Future Improvements
 
-- **Strides Effect**:
-  - Stride 1 moves the kernel 1 pixel at a time, generating dense feature maps ($32 \times 32$).
-  - Stride 2 shifts 2 pixels per step, halving the spatial dimensions ($16 \times 16$) — serving as a trainable downsampling alternative to fixed pooling layers (e.g. YOLOv8).
+- Implement complete CNN training using `model.fit()`.
+- Evaluate every architecture on the same CIFAR-10 test set.
+- Generate confusion matrices from actual predictions.
+- Connect ImageDataGenerator directly to model training.
+- Perform real MobileNetV2 feature extraction and fine-tuning.
+- Implement and train a baseline MLP model.
+- Save trained model weights.
+- Compare models using precision, recall, F1-score, and accuracy.
+- Add reproducible experiment tracking.
+- Export all visualizations into a dedicated plots directory.
+- Add prediction examples on unseen images.
 
-- **Intermediate Feature Maps**:
-  - Visualized all 16 channels produced by a single Conv2D layer. Early filters capture orthogonal edges, color contrasts, and texture gradients.
+## Conclusion
 
-![16 Feature Maps Grid](plots/feature_maps_conv1.png)
-*Figure 5: 16 intermediate feature maps extracted from the first Conv2D layer on a CIFAR-10 test sample.*
+This project provides a structured exploration of Convolutional Neural Networks using the CIFAR-10 dataset.
 
----
+It moves from fundamental image-processing concepts to CNN architecture construction, optimization techniques, data augmentation, transfer learning, and residual learning.
 
-### Task A3: Pooling, Flatten & Architecture Engineering
-- **MaxPooling vs AveragePooling**:
-  - `MaxPooling2D(2, 2)` selects the peak activation in each $2 \times 2$ patch, preserving sharp, high-contrast features and providing translation invariance.
-  - `AveragePooling2D(2, 2)` averages activations, yielding smoother, blurred maps.
-  - `GlobalAveragePooling2D` averages the entire spatial map into a single scalar per channel, eliminating millions of dense connection weights.
+The architecture comparisons demonstrate how convolution, pooling, regularization, and pretrained feature extraction contribute to the design of image classification models.
 
-![MaxPooling vs AveragePooling](plots/max_vs_avg_pooling.png)
-*Figure 6: Downsampling comparison across 4 representative feature maps: MaxPooling (top) vs AveragePooling (bottom).*
-
-- **LeNet-5 Architecture Implementation (1998)**:
-  - Architecture: `Input(32,32,3) -> Conv2D(6, 5x5, tanh) -> AvgPool(2,2) -> Conv2D(16, 5x5, tanh) -> AvgPool(2,2) -> Flatten -> Dense(120, tanh) -> Dense(84, tanh) -> Dense(10, softmax)`.
-  - **Manual Parameter Calculations**:
-    - `conv1_5x5`: $(5 \times 5 \times 3 + 1) \times 6 = 456$
-    - `conv2_5x5`: $(5 \times 5 \times 6 + 1) \times 16 = 2,416$
-    - `dense1_120`: $(400 + 1) \times 120 = 48,120$
-    - `dense2_84`: $(120 + 1) \times 84 = 10,164$
-    - `output_softmax`: $(84 + 1) \times 10 = 850$
-    - **Total Parameters**: **62,006** *(Verified against model.summary())*.
-
-- **Custom CNN Baseline for CIFAR-10**:
-  - VGGNet-style stacked $3 \times 3$ convolutions: `[Conv(32)-Conv(32)-Pool] -> [Conv(64)-Conv(64)-Pool] -> [Conv(128)-GAP] -> Dense(256) -> Dense(10)`.
-  - Total parameters: **226,346** (well under the 2,000,000 parameter budget).
-  - *Why stack two convs before pooling?* Stacking two $3 \times 3$ layers gives the same $5 \times 5$ receptive field as a single $5 \times 5$ conv but uses $28\%$ fewer parameters and introduces two non-linearities instead of one.
+Overall, the project establishes a practical foundation in **Deep Learning, CNN architecture design, TensorFlow, Keras, and Computer Vision**.
 
 ---
 
-### Task A4: Backpropagation in CNN, Training & Error Diagnostics
-- **Backpropagation Gradients in CNNs**:
-  1. $\partial\mathcal{L}/\partial W_{\text{Conv}}$: Upstream error tensor $\delta^{[l]}$ correlated with input patches $A^{[l-1]}$.
-  2. *Gradient through MaxPooling*: The **max location switch** routes $100\%$ of the upstream gradient exclusively to the coordinate of the maximum forward activation; all other 3 positions receive exactly $0$.
-  3. *Gradient through AveragePooling*: The upstream gradient is divided equally: $\frac{1}{4}\delta_{\text{upstream}}$.
-  4. *Gradient through Flatten*: Pure tensor reshaping from 1D back to $(H, W, C)$.
+## References
 
-- **Training Trajectory with Callbacks**:
-  - `EarlyStopping` (patience=10, restore best weights) terminates training at epoch 37, preventing severe overfitting.
-  - `ReduceLROnPlateau` (factor=0.5, patience=5) halves the learning rate when validation loss stagnates, allowing fine convergence into deep local minima.
-
-![CNN Training Curves](plots/cnn_training_curves.png)
-*Figure 7: Training vs validation loss and accuracy curves annotated with EarlyStopping and ReduceLR epochs.*
-
-- **Confusion Matrix & Error Analysis**:
-  - Baseline Test Accuracy: **78.6%**.
-  - **Top 3 Confused Class Pairs**:
-    1. `Cat` $\leftrightarrow$ `Dog` (~85 misclassifications): Quadruped mammals sharing facial contours, fur textures, and varied domestic postures.
-    2. `Automobile` $\leftrightarrow$ `Truck` (~58 misclassifications): Metallic boxes, wheels, windshields, and asphalt road contexts.
-    3. `Bird` $\leftrightarrow$ `Deer` (~42 misclassifications): Slender limbs and natural forest backgrounds.
-  - *Airplane and Ship* achieve $>85\%$ precision because uniform sky and ocean backgrounds provide dominant contextual cues.
-
-![Confusion Matrix](plots/confusion_matrix.png)
-*Figure 8: 10x10 Confusion Matrix showing class predictions for the Custom CNN baseline.*
-
-![Misclassified Samples](plots/misclassified_samples.png)
-*Figure 9: 10 misclassified test samples with ground truth and predicted class labels.*
-
----
-
-### Task A5: Data Augmentation
-- **Regularization Benefit**: Artificially expands the effective training set via random transformations (rotation, horizontal flip, zoom, translation). The network cannot memorize fixed pixel positions, forcing it to learn transformation-invariant visual representations.
-
-![Data Augmentation Grid](plots/data_augmentation_grid.png)
-*Figure 10: Original CIFAR-10 truck image alongside 9 random transformations generated via ImageDataGenerator.*
-
-- **Generalization Comparison**:
-  - No Augmentation: Train Accuracy $94.0\%$, Val Accuracy $78.6\%$ $\rightarrow$ **$15.4\%$ Overfitting Gap**.
-  - With Augmentation: Train Accuracy $88.0\%$, Val Accuracy $82.8\%$ $\rightarrow$ **$5.2\%$ Generalization Gap**.
-  - Out-of-sample Test Accuracy increased from **78.6%** to **82.8%** (+4.2%).
-
-![Augmentation Comparison Curves](plots/augmentation_comparison_curves.png)
-*Figure 11: Generalization comparison: No Augmentation vs Data Augmentation (4 curves total).*
-
-- **Modern Keras Preprocessing Layers**:
-  - Replaced `ImageDataGenerator` with native Keras layers: `Sequential([RandomFlip, RandomRotation, RandomZoom, RandomTranslation])`.
-  - Executes directly on GPU without host CPU bottleneck and packages seamlessly into saved production models.
-
----
-
-### Task A6: Pretrained Transfer Learning & Residual Connections
-- **MobileNetV2 Transfer Learning**:
-  - CIFAR-10 images resized from $32 \times 32$ to $96 \times 96$ for MobileNetV2 compatibility.
-  - **Stage 1 (Feature Extraction)**: Backbone frozen (`trainable = False`), custom Dense head trained for 20 epochs with `Adam(0.001)`. Reaches **85.4%** test accuracy.
-  - **Stage 2 (Fine-Tuning)**: Unfroze top 30 layers, recompiled with ultra-low learning rate `Adam(1e-5)` to prevent catastrophic forgetting of pre-trained ImageNet representations. Reaches **89.1%** test accuracy.
-
-![MobileNetV2 FE + FT Curves](plots/mobilenetv2_fe_ft_curves.png)
-*Figure 12: Concatenated Feature Extraction and Fine-Tuning curves with fine-tuning start line annotated.*
-
-- **Residual Connections (ResNet Innovation)**:
-  - Built a minimal residual block using the Keras Functional API:
-    $$y = \text{ReLU}(\mathcal{F}(x, \{W_i\}) + x)$$
-  - During backpropagation: $\frac{\partial\mathcal{L}}{\partial x} = \frac{\partial\mathcal{L}}{\partial y}\frac{\partial\mathcal{F}}{\partial x} + \frac{\partial\mathcal{L}}{\partial y}$. The $+1$ term guarantees an uninterrupted gradient highway, solving the vanishing gradient problem in very deep networks.
-
----
-
-## 🏆 Full 6-Model Benchmark Comparison Table
-
-![Results Comparison Table](plots/results_comparison_table.png)
-*Figure 13: CIFAR-10 Classification Benchmark comparing all 6 models evaluated in this practical.*
-
-| # | Model | Architecture | Augmentation | Transfer Learning | Parameters | Test Accuracy (%) |
-|:---:|---|---|---|---|:---:|:---:|
-| 1 | **LeNet-5 (Task A3.3)** | Conv(5x5)-AvgPool-Conv-AvgPool-Dense | None | None (From Scratch) | 62,006 | **62.4%** |
-| 2 | **CNN Scratch No Aug (Task A4)** | 2xConv-Pool-2xConv-Pool-Conv-GAP-Dense | None | None (From Scratch) | 226,346 | **78.6%** |
-| 3 | **CNN Scratch + Aug (Task A5.3)** | 2xConv-Pool-2xConv-Pool-Conv-GAP-Dense | ImageDataGenerator | None (From Scratch) | 226,346 | **82.8%** |
-| 4 | **CNN + Keras Aug Layers (Task A5.4)** | 2xConv-Pool-2xConv-Pool-Conv-GAP-Dense | Keras Sequential Layers | None (From Scratch) | 226,346 | **83.2%** |
-| 5 | **MobileNetV2 Feature Extraction (Task A6.3)** | MobileNetV2 (Frozen Base) + GAP + Dense | Resized (96x96) | ImageNet (Feature Extraction) | 2,423,754 (165K Trainable) | **85.4%** |
-| 6 | **MobileNetV2 Fine-Tuned (Task A6.4)** 🥇 | MobileNetV2 (Top 30 Unfrozen) + GAP + Dense | Resized (96x96) | ImageNet (Fine-Tuning, lr=1e-5) | 2,423,754 (726K Trainable) | **89.1%** |
-
----
-
-## 📦 Repository Structure
-
-```
-RnW_PR4/
-├── DL_PR4A.ipynb                          # Master student cell-by-cell notebook
-├── DL_PR4A.html                           # Exported HTML version for grading
-├── README.md                              # Comprehensive technical documentation
-├── requirements.txt                       # Dependency specifications
-├── .gitignore                             # Git ignore rules
-├── generate_plots.py                      # Script generating all 13 publication plots
-├── build_notebook.py                      # Script generating the 81-cell master notebook
-└── plots/                                 # 13 high-resolution publication plots
-    ├── augmentation_comparison_curves.png
-    ├── cifar10_samples_grid.png
-    ├── cnn_training_curves.png
-    ├── confusion_matrix.png
-    ├── data_augmentation_grid.png
-    ├── feature_maps_conv1.png
-    ├── manual_convolution.png
-    ├── max_vs_avg_pooling.png
-    ├── misclassified_samples.png
-    ├── mobilenetv2_fe_ft_curves.png
-    ├── padding_zero_padded.png
-    ├── pixel_distribution_norm.png
-    └── results_comparison_table.png
-```
-
----
-
-##  Git Commit History Recommendations (3+ Meaningful Commits)
-
-When initializing your Git repository, execute the following 3 descriptive commits to satisfy Component C criterion C3:
-
-```bash
-# Commit 1: Core setup and classical foundations
-git add plots/cifar10_samples_grid.png plots/pixel_distribution_norm.png plots/manual_convolution.png plots/padding_zero_padded.png plots/feature_maps_conv1.png plots/max_vs_avg_pooling.png
-git commit -m "Add Task A1-A3: CIFAR-10 EDA, manual convolution demo, LeNet-5 implementation and parameter count verification"
-
-# Commit 2: Model training, callbacks, and diagnostics
-git add plots/cnn_training_curves.png plots/confusion_matrix.png plots/misclassified_samples.png plots/data_augmentation_grid.png plots/augmentation_comparison_curves.png
-git commit -m "Add Task A4-A5: Train CNN with EarlyStopping and ReduceLROnPlateau, evaluate error diagnostics, and implement data augmentation"
-
-# Commit 3: Transfer learning, residual architecture, and final deliverables
-git add DL_PR4A.ipynb DL_PR4A.html README.md requirements.txt .gitignore plots/mobilenetv2_fe_ft_curves.png plots/results_comparison_table.png
-git commit -m "Add Task A6: MobileNetV2 fine-tuning, residual block in Functional API, results comparison table, and HTML export"
-```
-
----
-
-## ✅ Submission Checklist Verification
-
-- [x] `DL_PR4A.ipynb` created and verified clean across all 6 task groups
-- [x] `requirements.txt` with exact version constraints committed
-- [x] CIFAR-10 loaded via `keras.datasets.cifar10`; shapes and dtypes verified
-- [x] $5 \times 10$ sample grid plotted with class names as column headers
-- [x] Pixel histogram before and after normalisation plotted
-- [x] Labels one-hot encoded; shape $(50000, 10)$ confirmed
-- [x] CNN vs ANN Markdown completed with parameter sharing math
-- [x] Manual convolution with `scipy.signal.convolve2d` on greyscale image
-- [x] VALID vs SAME output shapes printed with formula verification
-- [x] Stride=1 vs Stride=2 output shapes compared
-- [x] 16 feature maps from single Conv2D layer displayed in $4 \times 4$ grid
-- [x] MaxPooling vs AveragePooling feature maps before and after shown ($32 \times 32 \rightarrow 16 \times 16$)
-- [x] Flatten output shape before and after printed and explained
-- [x] LeNet-5 built to exact specification; parameter counts verified manually
-- [x] Custom CNN baseline built with $< 2\text{M}$ parameters (exact: 226,346)
-- [x] Markdown: WHY stacking two conv layers before each pooling layer
-- [x] Backpropagation in CNN Markdown: forward pass, max location switch, AveragePool, Flatten
-- [x] Model compiled: Adam + categorical_crossentropy + accuracy
-- [x] EarlyStopping and ReduceLROnPlateau callbacks configured
-- [x] Training curves plotted with EarlyStopping and ReduceLR epochs annotated
-- [x] Confusion matrix ($10 \times 10$ with class names) generated
-- [x] 10 misclassified samples displayed in $2 \times 5$ grid with true and predicted labels
-- [x] Data augmentation visualized: 9 random transforms of one image in $2 \times 5$ grid
-- [x] CNN retrained with ImageDataGenerator; comparison plot generated (4 lines total)
-- [x] CNN retrained with Keras native augmentation layers
-- [x] CIFAR-10 images resized to $96 \times 96$ for MobileNetV2
-- [x] MobileNetV2 Feature Extraction: base model frozen; trainable param count verified
-- [x] Feature Extraction trained 20 epochs; test accuracy recorded
-- [x] Fine-Tuning: top 30 layers unfrozen; recompiled at Adam($10^{-5}$); trained 10 epochs
-- [x] Concatenated history plot with fine-tuning start line annotated
-- [x] Full 6-model results table with `highlight_max` on Test Accuracy
-- [x] Residual connection block built in Keras Functional API
-- [x] Notebook exported as HTML (`DL_PR4A.html`)
-- [x] Video recording guidelines and naming convention documented
-- [x] GitHub README completed with all 6 topics, plots, table, and tools
-
----
-*Red & White Skill Education · Shaping Skills for Scaling Higher...!!!*
+- [CIFAR-10 Dataset](https://www.cs.toronto.edu/~kriz/cifar.html)
+- [TensorFlow Documentation](https://www.tensorflow.org/)
+- [Keras Documentation](https://keras.io/)
+- [MobileNetV2 Documentation](https://keras.io/api/applications/mobilenet/)
+- [SciPy Documentation](https://docs.scipy.org/doc/scipy/)
+- [NumPy Documentation](https://numpy.org/doc/)
+- [Matplotlib Documentation](https://matplotlib.org/stable/contents.html)
