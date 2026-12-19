@@ -1,105 +1,289 @@
-# Deep Learning Practical 6
-## Opening the Transformer: Attention, Encoder, Decoder and Inference
+# Deep Learning Practical 6 — Understanding Transformers
 
-**Institute:** Red & White Skill Education  
-**Subject:** Deep Learning  
-**Notebook:** [`DL_PR6.ipynb`](DL_PR6.ipynb) | **HTML Export:** [`DL_PR6.html`](DL_PR6.html)
+> **Topic:** Attention, Encoder, Decoder and Inference  
+> **Primary Notebook:** `DL_PR6.ipynb`
 
-## Project Goal
+## 1. Project Overview
 
-In this practical, I inspect how pretrained Transformer models work without training or fine-tuning any model. Using three Transformer families (encoder-only, decoder-only, and encoder-decoder), I rebuild core attention and normalization equations in NumPy, verify them against real weights, inspect attention heatmaps, evaluate DistilBERT on 200 IMDB reviews, measure practical disadvantages, and build a mini `text_toolkit()` application.
+This project is a hands-on exploration of the Transformer architecture. It explains how attention works, how Transformer encoder and decoder blocks are structured, and how pretrained models can be used for text understanding and generation.
 
-## Pretrained Hugging Face Models Used
+The practical combines small NumPy implementations of core equations with experiments on pretrained Hugging Face models. It also evaluates sentiment classification on a sample of IMDB reviews and builds a simple text-processing application.
 
-| Hugging Face Model ID | Architecture Family | Where Used in Notebook |
+**Important:** This notebook uses pretrained models for inference and inspection. It does **not** train or fine-tune a model.
+
+## 2. Project Objectives
+
+- Understand tokenisation, Query-Key-Value (Q-K-V), and scaled dot-product attention.
+- Implement attention-related calculations and Layer Normalization using NumPy.
+- Inspect multi-head attention, positional encodings, and real model attention maps.
+- Understand the difference between bidirectional, causal, padding, and cross-attention.
+- Compare encoder-only, decoder-only, and encoder-decoder Transformer families.
+- Explore autoregressive generation and the effect of the Key-Value (KV) cache.
+- Evaluate a pretrained sentiment model and examine practical limitations such as truncation and hallucination.
+- Build a reusable `text_toolkit(text)` function for sentiment analysis, summarisation, and English-to-French translation.
+
+## 3. Models Used
+
+| Model | Transformer Family | Purpose |
 |---|---|---|
-| `distilbert-base-uncased-finetuned-sst-2-english` | Encoder-only (6 layers, 12 heads) | Tasks 1, 2.6, 3, 4.2–4.8, 6.1–6.3, 6.5 (sentiment, attention inspection, evaluation) |
-| `distilbert-base-uncased` | Encoder-only (masked language model) | Task 4.4 (`fill-mask` bidirectional context) |
-| `gpt2` | Decoder-only (12 layers, 12 heads) | Tasks 4.7, 5.5–5.7, 6.4 (causal mask, autoregressive loop, decoding strategies, KV-cache, hallucination check) |
-| `t5-small` | Encoder-decoder (6 + 6 layers, 8 heads) | Tasks 5.3, 5.4, 6.5 (EN→FR translation, summarisation, cross-attention alignment) |
+| `distilbert-base-uncased-finetuned-sst-2-english` | Encoder-only | Sentiment analysis, tokenisation, encoder inspection, and attention analysis |
+| `distilbert-base-uncased` | Encoder-only | Fill-mask demonstration |
+| `gpt2` | Decoder-only | Causal attention, autoregressive text generation, decoding strategies, and hallucination check |
+| `t5-small` | Encoder-decoder | English-to-French translation, summarisation, and cross-attention inspection |
 
----
+All models are loaded from Hugging Face Transformers. The first run may download model files and tokenizer data.
 
-## Core Concepts Explained
+## 4. Dataset and Text Inputs
 
-### 1. Self-Attention
-Self-attention lets every token in a sentence look at every other token in parallel to decide what context matters most. Each token vector is projected into three roles: a **Query** (what clue it is searching for), a **Key** (what topic it advertises), and a **Value** (the information it passes forward). Matching Queries with Keys gives raw scores, which are divided by $\sqrt{d_k}$ so large dot products do not saturate softmax and kill gradients, then turned into weights that blend all Value vectors. In Task 2.6, my hand-computed Layer 0 Head 0 matched DistilBERT's real attention matrix with `0.0` maximum absolute difference.
+- **IMDB Dataset:** A deterministic sample of 200 reviews is selected from the public IMDB `test` split using seed `42`.
+- **Labels:** `0` represents Negative and `1` represents Positive.
+- **Additional Text Inputs:** The notebook also tests a movie-review passage, a NASA James Webb Space Telescope news passage, and a personal reflection passage.
+- **No IMDB Training:** The DistilBERT sentiment model was fine-tuned on SST-2, not on the IMDB sample. The IMDB experiment is a zero-shot evaluation of that existing model.
 
-### 2. Multi-Head Attention
-A single attention map can only capture one relationship pattern at a time. Multi-head attention splits DistilBERT's `768` hidden dimensions into `12` smaller `64`-dimensional subspaces, letting each head learn separate `Q`, `K`, and `V` projections before concatenating and mixing them back with an output projection (keeping total compute similar to one full-size head). Plotting six real DistilBERT heads showed different specializations—some heads anchor onto `[CLS]` or `[SEP]`, while others track the previous token or punctuation.
+## 5. Practical Workflow
 
-### 3. Positional Encoding
-In Task 2.5, shuffling the rows of the input matrix produced the exact same output rows in the shuffled order, proving pure self-attention is order-blind. Positional encoding solves this by adding position information to every token embedding: the original Transformer uses fixed sine and cosine waves across frequencies so relative offsets are easy to learn, whereas DistilBERT learns a lookup table of `512` absolute position vectors (creating its 512-token limit) and T5 uses relative position biases between token pairs.
+The notebook is organised into six main tasks.
 
-### 4. Layer Normalization
-LayerNorm normalizes features inside **each single token** (`mean = 0`, `std = 1`) and then scales and shifts them using learned `gamma` and `beta` vectors, matching `torch.nn.LayerNorm(8)` in Task 3.7. Unlike BatchNorm—which normalizes each feature column across all items in a batch—LayerNorm does not depend on batch size and stays unaffected by padding tokens in variable-length sentences.
+### Task 1 — Introduction, History, Pipelines and Tokenizer
 
-### 5. Masked (Causal) Attention
-An encoder like DistilBERT reads bidirectionally (both left and right context), which is great for classification or filling `[MASK]` blanks. However, a decoder predicting the next word cannot peek at future tokens. Placing `-infinity` above the main diagonal *before* softmax forces future weights to `0.0` while keeping valid weights summing to `1.0` (verified in GPT-2 with `0.0` above the diagonal), whereas a padding mask blocks dummy `<PAD>` positions added for batching.
+- Run a pretrained DistilBERT sentiment-analysis pipeline.
+- Review the development of attention and Transformers.
+- Inspect tokens, token IDs, special tokens, padding, and attention masks.
+- Examine the model structure and parameter count.
 
-### 6. Cross-Attention
-In an encoder-decoder model like `t5-small`, cross-attention connects the two halves: **Queries come from the decoder** (what output word is needed next), while **Keys and Values come from the encoder output** (the encoded source sentence). Just like Luong attention, this lets the decoder look back at relevant source words while generating the target sentence—for example, `_maison` strongly attending to `_house` and `_petite` attending to `_small`.
+### Task 2 — Self-Attention and Scaled Dot-Product Attention
 
-### 7. Autoregressive Inference and KV-Cache
-Decoders generate text autoregressively, predicting **one token at a time** and feeding it back into the input (verified in Task 5.5 where a manual 20-step greedy loop matched `model.generate` identically). Because earlier tokens' Key and Value vectors never change across steps, enabling `use_cache=True` stores them in a **KV-cache** instead of recomputing them repeatedly, cutting 100-token GPT-2 CPU generation time from `29.1443 s` to `5.7290 s` (**`5.09x` speed-up**).
+- Build a small scaled dot-product attention example with NumPy.
+- Study why the attention scores are divided by `sqrt(d_k)`.
+- Compare Transformer self-attention with Luong dot attention.
+- Demonstrate why self-attention alone does not encode word order.
+- Compare the NumPy calculation with attention weights from a real DistilBERT layer.
 
----
+**Attention Formula:**
 
-## Visual Highlights
+`Attention(Q, K, V) = softmax((Q × Kᵀ) / √dₖ) × V`
 
-![NumPy Scaled Dot-Product Attention](plots/attention_scratch.png)  
-*Figure 1 (`plots/attention_scratch.png`): 4×4 attention matrix built from scratch in NumPy (`rows sum = 1.0`).*
+### Task 3 — Multi-Head Attention, Positional Encoding and Layer Normalization
 
-![DistilBERT Real Attention Heads](plots/attention_heads.png)  
-*Figure 2 (`plots/attention_heads.png`): Six real DistilBERT attention heads across layers showing `[CLS]`/`[SEP]` anchors and previous-token tracking.*
+- Inspect selected attention heads from DistilBERT.
+- Measure attention-head diversity using entropy.
+- Implement sinusoidal positional encoding.
+- Inspect learned positional embeddings in DistilBERT.
+- Implement Layer Normalization and compare it with Batch Normalization.
 
-![GPT-2 Causal Attention](plots/gpt2_causal_attention.png)  
-*Figure 3 (`plots/gpt2_causal_attention.png`): GPT-2 last-layer causal attention (`max above diagonal = 0.0`).*
+### Task 4 — Transformer Encoder Architecture and Masked Self-Attention
 
-![T5-small Cross-Attention Alignment](plots/cross_attention.png)  
-*Figure 4 (`plots/cross_attention.png`): `t5-small` cross-attention aligning French output words (`_maison`, `_petite`) to English input words (`_house`, `_small`).*
+- Inspect the DistilBERT encoder blocks and parameter distribution.
+- Demonstrate masked-word prediction using a fill-mask pipeline.
+- Visualise bidirectional attention in DistilBERT.
+- Build a causal mask and verify it using GPT-2.
+- Compare padding masks with causal masks.
 
-![Truncation Accuracy Curve](plots/truncation_accuracy.png)  
-*Figure 5 (`plots/truncation_accuracy.png`): Zero-shot IMDB accuracy dropping from `0.870` (`512` tokens) to `0.750` (`64` tokens).*
+### Task 5 — Cross-Attention, Decoder Architecture and Inference
 
-![Latency Scaling](plots/time_vs_length.png)  
-*Figure 6 (`plots/time_vs_length.png`): Single CPU forward-pass latency across 32–512 tokens (`64.01 ms` to `387.75 ms`).*
+- Explore T5 translation and summarisation.
+- Visualise decoder-to-encoder cross-attention.
+- Implement a manual greedy autoregressive generation loop with GPT-2.
+- Compare greedy decoding, beam search, temperature sampling, top-k, and top-p.
+- Measure generation speed with and without the KV cache.
 
----
+### Task 6 — Mini Application, Evaluation and Practical Limitations
 
-## Measured Results (Tasks 5 & 6)
+- Evaluate DistilBERT on 200 IMDB reviews.
+- Measure how input truncation affects accuracy and runtime.
+- Measure CPU inference time at different sequence lengths.
+- Test GPT-2 on three simple factual prompts to demonstrate hallucination risk.
+- Build and test `text_toolkit(text)`.
+- Record observations and final reflections.
 
-| Measurement | Measured Result |
+## 6. Mini Application — Text Toolkit
+
+The notebook combines DistilBERT and T5-small in one helper function:
+
+`text_toolkit(text)`
+
+For a given text input, it returns:
+
+| Output | Description |
 |---|---|
-| IMDB 200-review Zero-Shot Accuracy (`max_length=512`) | `0.8700` (`87.00%`) |
-| IMDB Precision / Recall / F1 Score | `0.8889` / `0.8333` / `0.8602` |
-| Confusion Matrix (`TN`, `FP`, `FN`, `TP`) | `94`, `10`, `16`, `80` |
-| Reviews Exceeding 512 Tokens | `18 / 200` (`9.0%`) |
-| Truncation Impact (`max_length=64` vs `512`) | Accuracy `0.750` (`7.20 s`) vs `0.870` (`54.23 s`) |
-| CPU Forward-Pass Latency (`32` -> `512` tokens) | `64.01 ms` -> `387.75 ms` |
-| GPT-2 KV-Cache Speed-Up (100 new tokens) | **`5.09x` faster** (`29.1443 s` -> `5.7290 s`) |
-| GPT-2 Hallucination Check (3 factual prompts) | `3 / 3` graded **Wrong** |
+| Status | Reports whether the input is valid and whether a long input was truncated |
+| Sentiment | POSITIVE or NEGATIVE prediction by DistilBERT |
+| Score | Confidence score for the sentiment prediction |
+| Summary | Short summary generated by T5-small |
+| French Translation | French translation of the generated summary |
 
-### Two Measured Disadvantages
-1. **Fixed Context Window & Sequence-Length Cost:** `18` of `200` IMDB reviews exceeded DistilBERT's `512`-token cap and lost text even at the maximum setting, while truncating to `64` tokens dropped accuracy by `12.0` percentage points (`0.870` → `0.750`). CPU latency also climbed from `64.01 ms` (`32` tokens) to `387.75 ms` (`512` tokens).
-2. **Hallucination in Generative Models:** On all three factual prompts (*capital of Australia*, *author of Pride and Prejudice*, *inventor of the telephone*), GPT-2 produced fluent but completely fabricated answers (`3/3` wrong).
+The function also handles empty input and truncates long input to the model's 512-token limit for the sentiment step.
 
----
+## 7. Key Results
 
-## Video
+The following are the results recorded during notebook execution.
 
-> **Video explanation link:** _Add your Google Drive (Anyone with link can view) or YouTube (Unlisted) link here._
+| Experiment | Result |
+|---|---|
+| Initial sentiment examples | All 5 sample sentences received the expected labels; confidence scores were at least 0.9985 |
+| DistilBERT on 200 IMDB test reviews | Accuracy: 87.00% |
+| Precision | 0.8889 |
+| Recall | 0.8333 |
+| F1-score | 0.8602 |
+| IMDB truncation experiment | Accuracy decreased from 0.870 to 0.750 when maximum length was reduced from 512 to 64 tokens |
+| Reviews longer than 512 tokens | 18 out of 200 reviews (9%) |
+| CPU sequence-length timing | 64.01 ms at 32 tokens and 387.75 ms at 512 tokens |
+| GPT-2 factual-prompt test | All 3 tested factual prompts were graded as incorrect |
+| KV-cache experiment | Generation time reduced from 29.1443 seconds to 5.7290 seconds for 100 new tokens (about 5.09× faster) |
+| Attention verification | NumPy attention calculation matched the selected DistilBERT attention head with a maximum absolute difference of 0.0 |
 
----
+*Note: Runtime and some model outputs can vary depending on hardware, software versions, and model download revisions.*
 
-## Repository Structure
+## 8. Technologies and Libraries
+
+The following technologies and Python libraries are used:
+
+- Python
+- PyTorch
+- Hugging Face Transformers
+- Hugging Face Datasets
+- NumPy
+- Pandas
+- Matplotlib
+- Seaborn
+- SentencePiece
+- Jupyter Notebook
+
+## 9. Installation and Setup
+
+### Step 1: Clone or Download the Project
+
+Keep `DL_PR6.ipynb` in your project directory.
+
+### Step 2: Create a Virtual Environment (Recommended)
+
+**Windows:**
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+```
+
+**Mac/Linux:**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+### Step 3: Install Required Libraries
+
+```bash
+python -m pip install --upgrade pip
+
+pip install torch transformers datasets numpy pandas matplotlib seaborn sentencepiece jupyter
+```
+
+For specific CPU or GPU versions of PyTorch, visit:
+
+https://pytorch.org/get-started/locally/
+
+### Step 4: Launch Jupyter Notebook
+
+```bash
+jupyter notebook
+```
+
+Open `DL_PR6.ipynb` in your Jupyter Notebook interface.
+
+## 10. How to Run the Project
+
+1. Start Jupyter Notebook.
+2. Open `DL_PR6.ipynb`.
+3. Run all cells from top to bottom.
+4. Allow the pretrained models and datasets to download.
+5. Check the generated plots and `requirements.txt` file after execution.
+
+The notebook automatically selects CUDA when available; otherwise, it runs on the CPU.
+
+## 11. Generated Visualisations
+
+The notebook saves the following PNG charts in the `plots/` directory:
+
+1. `attention_scratch.png`
+2. `attention_heads.png`
+3. `attention_entropy.png`
+4. `positional_encoding.png`
+5. `learned_positions.png`
+6. `parameter_distribution.png`
+7. `bidirectional_attention.png`
+8. `causal_mask.png`
+9. `gpt2_causal_attention.png`
+10. `cross_attention.png`
+11. `confusion_matrix.png`
+12. `truncation_accuracy.png`
+13. `time_vs_length.png`
+
+It also creates a `requirements.txt` file containing package versions detected in the active Python environment.
+
+## 12. Package Versions
+
+The notebook recorded the following versions during execution:
+
+| Package | Version |
+|---|---|
+| Transformers | 4.52.3 |
+| PyTorch | 2.14.1 |
+| Datasets | 3.6.0 |
+| NumPy | 2.2.6 |
+| Pandas | 2.3.3 |
+| Matplotlib | 3.8.4 |
+| Seaborn | 0.13.2 |
+| SentencePiece | 0.2.0 |
+
+For reproducibility, use the generated `requirements.txt` from the same environment.
+
+## 13. Limitations
+
+- This is an educational practical focused on understanding and inference; it does not train or fine-tune the listed models.
+- DistilBERT's sentiment classifier is specialised for SST-2-style sentiment data. It can misinterpret other text.
+- DistilBERT has a 512-token input limit in the experiments shown. Longer inputs are truncated.
+- Transformer attention has a sequence-length cost that grows approximately quadratically with the number of tokens.
+- GPT-2 can generate fluent but incorrect information. Its output should not be treated as verified fact.
+- Results may differ across CPU/GPU hardware and library versions.
+
+## 14. Project Folder Structure
+
+After running the notebook, the project directory can look like this:
 
 ```text
-DL_PR6/
+DL-PR6/
+│
 ├── DL_PR6.ipynb
-├── DL_PR6.html
 ├── README.md
 ├── requirements.txt
-├── .gitignore
-└── plots/          # 13 PNG figures generated from notebook execution
+│
+└── plots/
+    ├── attention_scratch.png
+    ├── attention_heads.png
+    ├── attention_entropy.png
+    ├── positional_encoding.png
+    ├── learned_positions.png
+    ├── parameter_distribution.png
+    ├── bidirectional_attention.png
+    ├── causal_mask.png
+    ├── gpt2_causal_attention.png
+    ├── cross_attention.png
+    ├── confusion_matrix.png
+    ├── truncation_accuracy.png
+    └── time_vs_length.png
 ```
+
+## 15. Conclusion
+
+This practical provides a hands-on understanding of the Transformer architecture and its major components. It covers self-attention, multi-head attention, positional encoding, encoder and decoder architectures, cross-attention, and autoregressive text generation.
+
+By experimenting with DistilBERT, GPT-2, and T5-small, the project demonstrates how different Transformer models work in real-world Natural Language Processing (NLP) tasks.
+
+The practical also highlights important challenges such as input truncation, inference time, and hallucination, providing a foundation for further learning in Deep Learning and NLP.
+
+---
+
+**Project:** Deep Learning Practical 6  
+**Notebook:** `DL_PR6.ipynb`  
+**Domain:** Deep Learning | Natural Language Processing | Transformers
